@@ -7,6 +7,7 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+# The workflow only needs to read this repository and upload a build artifact.
 permissions:
   contents: read
 
@@ -44,7 +45,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null
+
+          # sdkmanager can finish reading licenses before `yes` does.
+          # That makes `yes` report a harmless Broken pipe. Disable pipefail
+          # only for this pipeline, so the pipeline status is sdkmanager's
+          # exit status and genuine sdkmanager failures still fail the step.
+          set +o pipefail
+          yes 2>/dev/null | sdkmanager --licenses >/dev/null
+          set -o pipefail
+
           sdkmanager --install \
             "platforms;android-37" \
             "build-tools;36.0.0" \
